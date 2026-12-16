@@ -47,7 +47,7 @@ android {
     }
 
     defaultConfig {
-        applicationId "com.kazumaproject.markdownhelperkeyboard"
+        applicationId "dev.notsuba26.voicecleaner.keyboard"
         minSdk 24
         targetSdk 37
         versionCode 960
