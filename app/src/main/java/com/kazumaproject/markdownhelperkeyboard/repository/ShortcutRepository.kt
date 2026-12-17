@@ -3,6 +3,8 @@ package com.kazumaproject.markdownhelperkeyboard.repository
 import com.kazumaproject.markdownhelperkeyboard.short_cut.ShortcutType
 import com.kazumaproject.markdownhelperkeyboard.short_cut.data.ShortcutItem
 import com.kazumaproject.markdownhelperkeyboard.short_cut.database.ShortcutDao
+import com.kazumaproject.markdownhelperkeyboard.voicecleaner.OnceFlag
+import com.kazumaproject.markdownhelperkeyboard.voicecleaner.VoiceCleanerShortcutMigration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -84,6 +86,23 @@ class ShortcutRepository @Inject constructor(
                 updateShortcuts(defaultShortcuts)
             }
         }
+    }
+
+    /**
+     * Voice Cleaner の3ボタンを、既存の並びの末尾へ初回だけ足します（2回目以降は何もしません）。
+     */
+    suspend fun addVoiceCleanerShortcutsOnce(flag: OnceFlag) {
+        VoiceCleanerShortcutMigration.runOnce(
+            flag = flag,
+            load = {
+                withContext(Dispatchers.IO) {
+                    shortcutDao.getAllShortcuts()
+                        .mapNotNull { ShortcutType.fromId(it.typeId) }
+                        .distinct()
+                }
+            },
+            save = { updateShortcuts(it) }
+        )
     }
 
     /**

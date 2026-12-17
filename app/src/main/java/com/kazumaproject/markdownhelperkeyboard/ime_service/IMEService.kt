@@ -474,6 +474,14 @@ import com.kazumaproject.markdownhelperkeyboard.ngram_rule.NgramRuleScorerManage
 import com.kazumaproject.markdownhelperkeyboard.setting_activity.MainActivity
 import com.kazumaproject.markdownhelperkeyboard.setting_activity.circular_slot.CircularSlotActionApplier
 import com.kazumaproject.markdownhelperkeyboard.short_cut.ShortcutType
+import com.kazumaproject.markdownhelperkeyboard.voicecleaner.CorrectionActivity
+import com.kazumaproject.markdownhelperkeyboard.voicecleaner.EditorKey
+import com.kazumaproject.markdownhelperkeyboard.voicecleaner.Guard as VoiceCleanerGuard
+import com.kazumaproject.markdownhelperkeyboard.voicecleaner.PrefsOnceFlag
+import com.kazumaproject.markdownhelperkeyboard.voicecleaner.SensitiveField
+import com.kazumaproject.markdownhelperkeyboard.voicecleaner.VoiceCleanerController
+import com.kazumaproject.markdownhelperkeyboard.voicecleaner.VoiceCleanerHost
+import com.kazumaproject.markdownhelperkeyboard.voicecleaner.VoiceCleanerShortcutMigration
 import com.kazumaproject.markdownhelperkeyboard.sumire_special_key.SumireSpecialKeyActionDisplayMetadata
 import com.kazumaproject.markdownhelperkeyboard.sumire_special_key.SumireSpecialKeyActionDisplayOverrideApplier
 import com.kazumaproject.markdownhelperkeyboard.sumire_special_key.SumireSpecialKeyActionResolver
@@ -4804,6 +4812,9 @@ class IMEService : InputMethodService(), LifecycleOwner, InputConnection,
                     ?.takeIf { it.isNotBlank() }
             }
             shortCurRepository.initDefaultShortcutsIfNeeded()
+            shortCurRepository.addVoiceCleanerShortcutsOnce(
+                PrefsOnceFlag(this@IMEService, VoiceCleanerShortcutMigration.FLAG_KEY)
+            )
             physicalKeyboardShortcutRepository.ensureDefaultShortcuts()
         }
 
@@ -17693,13 +17704,20 @@ class IMEService : InputMethodService(), LifecycleOwner, InputConnection,
         }
     }
 
+    /**
+     * [onFinished] を渡すと、書いたかどうかを返す（書かなかった理由の通知は呼び出し側が出す）。
+     */
     private fun replaceSelectedTextWithActionResult(
         originalText: String,
-        transformedText: String
+        transformedText: String,
+        onFinished: ((applied: Boolean) -> Unit)? = null
     ) {
         val inputConnection = currentInputConnection ?: run {
-            showToastMessage(getString(R.string.candidate_translation_cancelled_context_changed))
+            if (onFinished == null) {
+                showToastMessage(getString(R.string.candidate_translation_cancelled_context_changed))
+            }
             clearSelectionActionSession(clearSuggestions = true)
+            onFinished?.invoke(false)
             return
         }
         val expectedMutationRev = editorMutationRevision.current()
@@ -17718,14 +17736,18 @@ class IMEService : InputMethodService(), LifecycleOwner, InputConnection,
                     stringInTail.get().isNotEmpty() ||
                     currentSelectedText != originalText
                 ) {
-                    showToastMessage(
-                        getString(R.string.candidate_translation_cancelled_context_changed)
-                    )
+                    if (onFinished == null) {
+                        showToastMessage(
+                            getString(R.string.candidate_translation_cancelled_context_changed)
+                        )
+                    }
                     clearSelectionActionSession(clearSuggestions = true)
+                    onFinished?.invoke(false)
                     return@runOnMainThread
                 }
                 if (transformedText == originalText) {
                     clearSelectionActionSession(clearSuggestions = true)
+                    onFinished?.invoke(false)
                     return@runOnMainThread
                 }
 
@@ -17742,6 +17764,7 @@ class IMEService : InputMethodService(), LifecycleOwner, InputConnection,
                     )
                 )
                 clearSelectionActionSession(clearSuggestions = true)
+                onFinished?.invoke(true)
             }
         }
     }
@@ -31017,8 +31040,73 @@ class IMEService : InputMethodService(), LifecycleOwner, InputConnection,
                 )
                 finishActiveComposingAndClearPreedit(clearComposingAfterFinish = true)
             }
+
+            ShortcutType.VC_POLISH -> voiceCleaner.polish()
+
+            ShortcutType.VC_UNDO_POLISH -> voiceCleaner.undoPolish()
+
+            ShortcutType.VC_CORRECT -> voiceCleaner.correct()
         }
     }
+
+    // Voice Cleaner（このフォーク独自）。判断は voicecleaner/ に集め、ここは IME の状態への窓口だけ。
+    private val voiceCleanerHost = object : VoiceCleanerHost {
+        override fun sensitiveField(): SensitiveField? = when {
+            currentInputType.isPassword() ||
+                VoiceCleanerGuard.isPasswordInputType(currentInputEditorInfo?.inputType ?: 0) ->
+                SensitiveField.PASSWORD
+
+            currentInputBehavior == ResolvedInputBehavior.DIRECT_COMMIT -> SensitiveField.DIRECT_COMMIT
+            else -> null
+        }
+
+        override fun hasActivePreedit(): Boolean =
+            inputString.value.isNotEmpty() || stringInTail.get().isNotEmpty() || isHenkan.get()
+
+        override fun editorKey(): EditorKey? =
+            currentMushroomEditor()?.let { EditorKey(it.token, it.packageName, it.fieldId) }
+
+        override suspend fun readSourceText(): String? {
+            if (editorTextSelected && selectedEditorText.isNotEmpty()) return selectedEditorText
+            selectAllText()
+            val connection = currentInputConnection ?: return null
+            return withContext(Dispatchers.IO) {
+                runCatching { connection.getSelectedText(0)?.toString() }.getOrNull()
+            }
+        }
+
+        override fun replaceSelection(
+            original: String,
+            replacement: String,
+            onFinished: (applied: Boolean) -> Unit,
+        ) = replaceSelectedTextWithActionResult(original, replacement, onFinished)
+
+        override fun topReplacementInHistory(): Pair<String, String>? =
+            (deletedBuffer.peekUndo() as? EditHistoryEntry.ReplaceCommittedText)
+                ?.let { it.beforeText to it.afterText }
+
+        override fun isEditHistoryEnabled(): Boolean = this@IMEService.isEditHistoryEnabled()
+
+        override fun undoTopHistoryEntry(): Boolean {
+            val top = deletedBuffer.peekUndo() ?: return false
+            undoLastHistoryEntry()
+            return deletedBuffer.peekUndo() !== top
+        }
+
+        override fun setBusy(busy: Boolean) = setCandidateTranslationProgressVisible(busy)
+
+        override fun showMessage(message: String) = showToastMessage(message)
+
+        override fun openCorrection(before: String, after: String) {
+            startActivity(
+                Intent(this@IMEService, CorrectionActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .putExtra(CorrectionActivity.EXTRA_BEFORE, before)
+                    .putExtra(CorrectionActivity.EXTRA_AFTER, after)
+            )
+        }
+    }
+    private val voiceCleaner by lazy { VoiceCleanerController(voiceCleanerHost, scope, Dispatchers.IO) }
 
     private var mushroomTarget: MushroomTarget? = null
     private var mushroomResult: String? = null

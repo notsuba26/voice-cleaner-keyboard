@@ -255,6 +255,9 @@ fun ShortcutType.summary(context: android.content.Context): String =
         ShortcutType.GEMMA_HANDWRITING -> context.getString(R.string.shortcut_toolbar_summary_gemma_handwriting)
         ShortcutType.FLOATING_CURSOR -> context.getString(R.string.floating_cursor_summary)
         ShortcutType.CLIP_BOARD -> context.getString(R.string.shortcut_toolbar_summary_clip_board)
+        ShortcutType.VC_POLISH -> context.getString(R.string.shortcut_toolbar_summary_vc_polish)
+        ShortcutType.VC_UNDO_POLISH -> context.getString(R.string.shortcut_toolbar_summary_vc_undo_polish)
+        ShortcutType.VC_CORRECT -> context.getString(R.string.shortcut_toolbar_summary_vc_correct)
     }
 
 private fun android.content.Context.resolveThemeColor(@AttrRes attr: Int): Int {

@@ -142,6 +142,22 @@ enum class ShortcutType(
         "clip_board",
         com.kazumaproject.markdownhelperkeyboard.R.drawable.shortcut_clip_board,
         description = "クリップボード"
+    ),
+    // Voice Cleaner（このフォーク独自）。処理は voicecleaner/ パッケージ。
+    VC_POLISH(
+        "vc_polish",
+        com.kazumaproject.markdownhelperkeyboard.R.drawable.ic_gboard_auto_fix_24,
+        description = "整える"
+    ),
+    VC_UNDO_POLISH(
+        "vc_undo_polish",
+        com.kazumaproject.core.R.drawable.undo_24px,
+        description = "整える前に戻す"
+    ),
+    VC_CORRECT(
+        "vc_correct",
+        com.kazumaproject.markdownhelperkeyboard.R.drawable.vc_correct_24,
+        description = "直して辞書へ"
     )
     ;
 

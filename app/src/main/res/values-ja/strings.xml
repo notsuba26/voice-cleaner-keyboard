@@ -1760,6 +1760,9 @@
     <string name="shortcut_toolbar_summary_date_picker">今日の日付を挿入します</string>
     <string name="shortcut_toolbar_summary_voice_input">音声入力を開始します</string>
     <string name="shortcut_toolbar_summary_clip_board">クリップボード履歴を表示します</string>
+    <string name="shortcut_toolbar_summary_vc_polish">選択した文（なければ入力欄全体）を Voice Cleaner で整えます</string>
+    <string name="shortcut_toolbar_summary_vc_undo_polish">直前の「整える」を1回分だけ元に戻します</string>
+    <string name="shortcut_toolbar_summary_vc_correct">直前に整えた文を直して、辞書に登録します</string>
     <string name="conversion_beam_width_category_title">変換探索</string>
     <string name="conversion_beam_width_preference_title">変換探索幅</string>
     <string name="conversion_beam_width_preference_summary">かな漢字変換の探索中に保持するラティスノード数を設定します。デフォルトは20です。</string>
