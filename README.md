@@ -39,7 +39,8 @@ Sumireは、**プライバシーを絶対に妥協しない**
 ### ✨ 主な特徴
 
 * 🔒 **完全オフライン保証**
-  `INTERNET`権限を要求せず、入力と変換を端末内で処理します。
+  入力と変換は端末内で処理します（上流の Sumire は `INTERNET` 権限を要求しません）。
+  **このフォークだけの例外**: Voice Cleaner 連携のために `INTERNET` 権限を持ち、畜生道（`100.86.35.27:3791`）だけへ通信します。
 
 * 🧠 **高性能な変換エンジン**
   Google日本語入力のコアである`mozc`の大規模辞書を搭載。文脈を読んだ高精度な変換を実現します。
@@ -305,7 +306,7 @@ cd JapaneseKeyboard
 
 #### Zenz モデルをビルド時に生成する
 
-`zenz` モジュールは、開発機のビルド時に Hugging Face から量子化済みのGGUFモデルを取得し、APK/AAB に同梱します。アプリ実行時には通信しないため、`INTERNET` 権限は不要です。
+`zenz` モジュールは、開発機のビルド時に Hugging Face から量子化済みのGGUFモデルを取得し、APK/AAB に同梱します。アプリ実行時にモデルを取得するための通信はありません（このフォークの `INTERNET` 権限は Voice Cleaner 連携専用です）。
 
 ```bash
 ./gradlew installDebug
@@ -384,7 +385,8 @@ zenzModelAssetName=ggml-model-Q5_K_M.gguf
 
 ### 🔐 プライバシーとセキュリティ
 
-* **ネットワーク権限なし**: `AndroidManifest.xml`に`INTERNET`権限は含まれていません。音声入力では、端末側の音声認識を使うときにマイク権限を利用します。
+* **ネットワーク権限なし（上流 Sumire）**: 上流の `AndroidManifest.xml` に `INTERNET` 権限は含まれていません。音声入力では、端末側の音声認識を使うときにマイク権限を利用します。
+* **このフォークでは Voice Cleaner 連携のために畜生道だけへ通信します**: `INTERNET` 権限を追加しています。通信先は `http://100.86.35.27:3791` の1か所だけ（`voicecleaner/VoiceCleanerEndpoint.kt`）で、`network_security_config.xml` も平文通信をこのホストだけに許可します。通信が起きるのは、ツールバーの「整える」「直して辞書へ」を押したときだけです。パスワード欄では、3つのボタンとも何も送りません。
 
 ### 📝 謝辞
 
@@ -419,7 +421,8 @@ customizable keyboard layouts**, aiming to make typing a truly personal experien
 ### ✨ Key Features
 
 * 🔒 **100% Offline & Secure**
-  Works without the `INTERNET` permission, so keyboard input is processed on device.
+  Input and conversion are processed on device (upstream Sumire requests no `INTERNET` permission).
+  **Fork-only exception**: this fork holds `INTERNET` for the Voice Cleaner integration and talks only to the Chikushodo server (`100.86.35.27:3791`).
 
 * 🧠 **Powerful Conversion Engine**
   Powered by the large-scale dictionary from `mozc` (the core of Google's Japanese IME) for highly
@@ -474,7 +477,8 @@ if your idea is already being discussed.
 
 ### 🔐 Privacy & Security
 
-* **No Network Permission**: The `AndroidManifest.xml` does not contain the `INTERNET` permission.
+* **No Network Permission (upstream Sumire)**: The upstream `AndroidManifest.xml` does not contain the `INTERNET` permission.
+* **This fork talks to the Chikushodo server only, for the Voice Cleaner integration**: it adds the `INTERNET` permission. The single destination is `http://100.86.35.27:3791` (`voicecleaner/VoiceCleanerEndpoint.kt`), and `network_security_config.xml` allows cleartext traffic to that host only. Traffic happens only when you tap the toolbar buttons "整える" (Polish) or "直して辞書へ" (Fix and add to dictionary). Nothing is sent from password fields.
   Voice input uses the microphone permission only when the device-side speech recognizer is used.
 
 ### 📝 Acknowledgements
