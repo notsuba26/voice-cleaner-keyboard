@@ -55,7 +55,7 @@ object LearnJson {
         }
     }
 
-    private fun escapeJson(s: String): String {
+    internal fun escapeJson(s: String): String {
         val sb = StringBuilder(s.length)
         for (ch in s) {
             when (ch) {
@@ -80,7 +80,7 @@ object LearnJson {
 }
 
 /** /api/learn の応答を読むだけの最小 JSON パーサー（JVM 単体テストで org.json に頼らないため）。 */
-private class MiniJsonParser(private val src: String) {
+internal class MiniJsonParser(private val src: String) {
     private var pos = 0
 
     fun parseValue(): Any? {

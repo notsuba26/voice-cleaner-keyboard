@@ -22,6 +22,16 @@ class VoiceCleanerNetworkContractTest {
         assertEquals("http://$host:3791", VoiceCleanerEndpoint.BASE_URL)
         assertEquals("${VoiceCleanerEndpoint.BASE_URL}/api/convert", VoiceCleanerEndpoint.CONVERT_URL)
         assertEquals("${VoiceCleanerEndpoint.BASE_URL}/api/learn", VoiceCleanerEndpoint.LEARN_URL)
+        assertEquals("${VoiceCleanerEndpoint.BASE_URL}/api/dictionary", VoiceCleanerEndpoint.DICTIONARY_URL)
+    }
+
+    @Test
+    fun `辞書の取得は GET だけで、書き込みの口は convert と learn の POST のみ`() {
+        val source = resolve("src/main/java/com/kazumaproject/markdownhelperkeyboard/voicecleaner/ConvertClient.kt").readText()
+        val methods = Regex("""requestMethod = "(\w+)"""").findAll(source).map { it.groupValues[1] }.toList()
+        assertEquals(listOf("POST", "GET", "POST"), methods)
+        val urls = Regex("""URL\(VoiceCleanerEndpoint\.(\w+)\)""").findAll(source).map { it.groupValues[1] }.toList()
+        assertEquals(listOf("CONVERT_URL", "DICTIONARY_URL", "LEARN_URL"), urls)
     }
 
     @Test

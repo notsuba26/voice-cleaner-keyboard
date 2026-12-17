@@ -21,6 +21,11 @@ object ConvertClient {
         data class Fail(val reason: String) : LearnOutcome()
     }
 
+    sealed class DictionaryOutcome {
+        data class Ok(val entries: List<DictionaryEntry>) : DictionaryOutcome()
+        data class Fail(val reason: String) : DictionaryOutcome()
+    }
+
     class CancelToken {
         @Volatile
         var isCancelled: Boolean = false
@@ -97,6 +102,36 @@ object ConvertClient {
             } else {
                 Result.Fail(e.javaClass.simpleName + ": " + (e.message ?: ""))
             }
+        } finally {
+            try {
+                connection?.disconnect()
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    /**
+     * GET /api/dictionary で Voice Cleaner の辞書を読む（読み取りだけ。サーバーは何も変わらない）。
+     * タイムアウト・エラー処理は convert と同じ方針。
+     */
+    fun fetchDictionary(): DictionaryOutcome {
+        var connection: HttpURLConnection? = null
+        return try {
+            connection = (URL(VoiceCleanerEndpoint.DICTIONARY_URL).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 5_000
+                readTimeout = 30_000
+            }
+            val code = connection.responseCode
+            if (code !in 200..299) {
+                DictionaryOutcome.Fail("HTTP $code")
+            } else {
+                val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val entries = DictionaryJson.parseEntries(body)
+                if (entries == null) DictionaryOutcome.Fail("bad response") else DictionaryOutcome.Ok(entries)
+            }
+        } catch (e: Exception) {
+            DictionaryOutcome.Fail(e.javaClass.simpleName + ": " + (e.message ?: ""))
         } finally {
             try {
                 connection?.disconnect()
