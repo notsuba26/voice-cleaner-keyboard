@@ -231,4 +231,43 @@ class VoiceCleanerControllerTest {
         c.correct()
         assertEquals(before to after, host.openedCorrection)
     }
+
+    @Test
+    fun `失敗・変化なし・書けなかった・空・長すぎは全体選択を解いて戻す`() = runTest {
+        val long = "あ".repeat(Guard.MAX_CHARS + 1)
+        val cases = listOf<Pair<String, (String, ConvertClient.CancelToken) -> ConvertClient.Result>>(
+            before to { _, _ -> ConvertClient.Result.Fail("HTTP 500") },
+            after to ok(after),
+            before to { _, _ -> ConvertClient.Result.Ok(after) },
+            "  " to ok(after),
+            long to ok(after),
+        )
+        for ((index, case) in cases.withIndex()) {
+            val host = FakeVoiceCleanerHost().apply { text = case.first }
+            val c = controller(host) { t, token ->
+                if (index == 2) host.text = "別の文" // 通信中に書き換えられた
+                case.second(t, token)
+            }
+            c.polish()
+            advanceUntilIdle()
+            assertEquals("case $index", listOf(true to case.first), host.releases)
+        }
+    }
+
+    @Test
+    fun `書き込めたときは選択を解かず、記録だけ忘れる`() = runTest {
+        val host = FakeVoiceCleanerHost().apply { text = before }
+        val c = controller(host, ok(after))
+        c.polish()
+        advanceUntilIdle()
+        assertEquals(listOf(false to before), host.releases)
+    }
+
+    @Test
+    fun `入力欄の切り替えで取り消したときは選択を解かない`() = runTest {
+        val host = FakeVoiceCleanerHost().apply { text = before }
+        val c = controller(host, ok(after))
+        c.cancelActive()
+        assertEquals(listOf(false to ""), host.releases)
+    }
 }

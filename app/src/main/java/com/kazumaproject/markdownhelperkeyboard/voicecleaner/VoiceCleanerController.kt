@@ -35,7 +35,7 @@ class VoiceCleanerController(
             host.showMessage(VoiceCleanerMessages.FINISH_COMPOSING)
             return
         }
-        cancelActive()
+        supersedeActive()
         val gen = generation.incrementAndGet()
         val token = ConvertClient.CancelToken()
         activeToken = token
@@ -48,10 +48,12 @@ class VoiceCleanerController(
             }
             when (Guard.check(source)) {
                 Guard.Decision.EMPTY -> {
+                    host.releaseSelection(restore = true, source = source)
                     host.showMessage(VoiceCleanerMessages.EMPTY_TEXT)
                     return@launch
                 }
                 Guard.Decision.TOO_LONG -> {
+                    host.releaseSelection(restore = true, source = source)
                     host.showMessage(VoiceCleanerMessages.TOO_LONG)
                     return@launch
                 }
@@ -66,8 +68,10 @@ class VoiceCleanerController(
             if (generation.get() != gen) return@launch
             when (result) {
                 ConvertClient.Result.Cancelled -> Unit
-                is ConvertClient.Result.Fail ->
+                is ConvertClient.Result.Fail -> {
+                    host.releaseSelection(restore = true, source = source)
                     host.showMessage(VoiceCleanerMessages.polishFailed(result.reason))
+                }
                 is ConvertClient.Result.Ok -> applyResult(source, result.text)
             }
         }
@@ -77,10 +81,12 @@ class VoiceCleanerController(
         // 待っている間に別の入力欄（パスワード欄など）へ移っていたら書かない
         if (rejectSensitiveField()) return
         if (polished == source) {
+            host.releaseSelection(restore = true, source = source)
             host.showMessage(VoiceCleanerMessages.NO_CHANGE)
             return
         }
         host.replaceSelection(source, polished) { applied ->
+            host.releaseSelection(restore = !applied, source = source)
             if (applied) {
                 lastPolish = PolishRecord(before = source, after = polished, editor = host.editorKey())
                 host.showMessage(VoiceCleanerMessages.POLISHED)
@@ -122,8 +128,17 @@ class VoiceCleanerController(
         host.openCorrection(record.before, record.after)
     }
 
-    /** 入力欄が変わった・IME が閉じたときなど、進行中の要求を捨てる。 */
+    /**
+     * 入力欄が変わった・IME が閉じたときなど、進行中の要求を捨てる。
+     * 全体選択を自分でかけていた場合も、解除はせず印だけ忘れる（別の入力欄かもしれないため）。
+     */
     fun cancelActive() {
+        supersedeActive()
+        host.releaseSelection(restore = false, source = "")
+    }
+
+    /** 新しい要求が始まるとき、前の要求の結果だけ捨てる（全体選択の復元情報は引き継ぐ）。 */
+    private fun supersedeActive() {
         generation.incrementAndGet()
         activeToken?.cancel()
         activeToken = null

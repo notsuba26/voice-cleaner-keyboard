@@ -33,6 +33,13 @@ class FakeVoiceCleanerHost : VoiceCleanerHost {
         return text
     }
 
+    /** releaseSelection の呼ばれ方（restore, source）。 */
+    val releases = mutableListOf<Pair<Boolean, String>>()
+
+    override fun releaseSelection(restore: Boolean, source: String) {
+        releases += restore to source
+    }
+
     override fun replaceSelection(
         original: String,
         replacement: String,

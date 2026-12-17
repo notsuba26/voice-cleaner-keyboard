@@ -27,6 +27,14 @@ interface VoiceCleanerHost {
     suspend fun readSourceText(): String?
 
     /**
+     * 「整える」の終わりに呼ぶ。[readSourceText] が全体選択をかけていた場合だけ、その選択を扱う。
+     * [restore] が true なら、選択がまだ [source] のままのとき解いて元のカーソル位置へ戻す
+     * （元の位置が分からなければ末尾）。false なら解除せず、全体選択をかけた記録だけ忘れる。
+     * 元から選択があった場合は何もしない。
+     */
+    fun releaseSelection(restore: Boolean, source: String)
+
+    /**
      * 選択中の [original] を [replacement] に置き換える。
      * 世代・元文一致・preedit 空を確かめてから書き、取り消し履歴に1手積む。
      * 書いたかどうかを [onFinished] で返す（書かなかったときは false）。

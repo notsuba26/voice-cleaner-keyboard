@@ -5571,6 +5571,7 @@ class IMEService : InputMethodService(), LifecycleOwner, InputConnection,
         clearEnglishCorrection()
         backspaceHistoryCoordinator.cancel()
         deletedBuffer.clear()
+        if (!restarting) voiceCleaner.cancelActive()
         if (!restarting) resetSoftwareModifiers()
         cancelMorseInputs(clearPattern = true)
         fever.stop()
@@ -8528,6 +8529,7 @@ class IMEService : InputMethodService(), LifecycleOwner, InputConnection,
     }
 
     override fun onFinishInput() {
+        voiceCleaner.cancelActive()
         cancelVoiceInput()
         clearSelectionActionSession(clearSuggestions = true)
         cancelActiveCandidateTranslation()
@@ -31068,10 +31070,33 @@ class IMEService : InputMethodService(), LifecycleOwner, InputConnection,
 
         override suspend fun readSourceText(): String? {
             if (editorTextSelected && selectedEditorText.isNotEmpty()) return selectedEditorText
+            val cursorBeforeSelectAll = absoluteCursorOrMinusOne()
             selectAllText()
+            voiceCleanerSelectedAll = true
+            voiceCleanerSavedCursor = cursorBeforeSelectAll
             val connection = currentInputConnection ?: return null
             return withContext(Dispatchers.IO) {
                 runCatching { connection.getSelectedText(0)?.toString() }.getOrNull()
+            }
+        }
+
+        override fun releaseSelection(restore: Boolean, source: String) {
+            val selectedByUs = voiceCleanerSelectedAll
+            val savedCursor = voiceCleanerSavedCursor
+            voiceCleanerSelectedAll = false
+            voiceCleanerSavedCursor = -1
+            if (!restore || !selectedByUs) return
+            // 待っている間に選択が変わっていたら触らない
+            if (!editorTextSelected || selectedEditorText != source) return
+            if (savedCursor >= 0) {
+                beginBatchEdit()
+                try {
+                    setSelection(savedCursor, savedCursor)
+                } finally {
+                    endBatchEdit()
+                }
+            } else {
+                clearSelection() // 末尾へ
             }
         }
 
@@ -31106,6 +31131,19 @@ class IMEService : InputMethodService(), LifecycleOwner, InputConnection,
             )
         }
     }
+    private var voiceCleanerSelectedAll = false
+    private var voiceCleanerSavedCursor = -1
+
+    /** 選択の無いカーソルの絶対位置。窓付き ExtractedText は startOffset を足す。分からなければ -1。 */
+    private fun absoluteCursorOrMinusOne(): Int {
+        val extracted = getExtractedText(ExtractedTextRequest(), 0) ?: return -1
+        val isPartialUpdate = extracted.partialStartOffset >= 0 &&
+            (extracted.partialStartOffset != 0 || extracted.partialEndOffset != 0)
+        if (extracted.startOffset < 0 || isPartialUpdate) return -1
+        if (extracted.selectionStart < 0 || extracted.selectionStart != extracted.selectionEnd) return -1
+        return extracted.startOffset + extracted.selectionStart
+    }
+
     private val voiceCleaner by lazy { VoiceCleanerController(voiceCleanerHost, scope, Dispatchers.IO) }
 
     private var mushroomTarget: MushroomTarget? = null
