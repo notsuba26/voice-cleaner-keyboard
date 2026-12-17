@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  通信は Voice Cleaner 連携だけ。平文 http を許すのは Tailscale 内のサーバー 1 台だけで、
+  ほかはすべて平文禁止。宛先は voicecleaner/VoiceCleanerEndpoint.kt の BASE_URL と揃える
+  （VoiceCleanerNetworkContractTest が食い違いを検知する）。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">100.86.35.27</domain>
+    </domain-config>
+</network-security-config>

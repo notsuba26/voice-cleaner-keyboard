@@ -4,6 +4,8 @@
 
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Voice Cleaner 連携専用。通信先は 100.86.35.27:3791 だけ（res/xml/network_security_config.xml）。 -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission
         android:name="android.permission.ACCESS_NETWORK_STATE"
         tools:node="remove" />
@@ -32,7 +34,7 @@
         android:largeHeap="true"
         android:supportsRtl="true"
         android:theme="@style/Theme.MarkdownKeyboard"
-        android:usesCleartextTraffic="true"
+        android:networkSecurityConfig="@xml/network_security_config"
         tools:targetApi="35">
 
         <uses-native-library
@@ -46,6 +48,14 @@
             android:name=".setting_activity.MainActivity"
             android:exported="true"
             android:label="@string/title_activity_main" />
+
+        <!-- Voice Cleaner「直して辞書へ」の窓。IME のボタンからだけ開く。 -->
+        <activity
+            android:name=".voicecleaner.CorrectionActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:label="直して辞書へ"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".gemma.media.GemmaImagePickerActivity"
