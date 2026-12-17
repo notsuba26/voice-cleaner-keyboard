@@ -14,7 +14,13 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
+import com.kazumaproject.markdownhelperkeyboard.converter.engine.KanaKanjiEngine
+import com.kazumaproject.markdownhelperkeyboard.repository.UserDictionaryRepository
 import com.google.android.material.button.MaterialButton
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
+import kotlinx.coroutines.launch
 
 /**
  * 「直して辞書へ」の窓。直前の「整える」の前後の文を見せ、整えた後の文を直してもらい、
@@ -23,7 +29,15 @@ import com.google.android.material.button.MaterialButton
  * 呼び出しは [EXTRA_BEFORE]・[EXTRA_AFTER] だけ。直前の整えが無いときは、
  * 呼ぶ側（[VoiceCleanerController.correct]）が窓を開かず一言出すので、空の窓は出ない。
  */
+@AndroidEntryPoint
 class CorrectionActivity : AppCompatActivity() {
+
+    // 登録に成功した組を Sumire のユーザー辞書にも入れるため
+    @Inject
+    lateinit var userDictionaryRepository: UserDictionaryRepository
+
+    @Inject
+    lateinit var kanaKanjiEngineProvider: dagger.Lazy<KanaKanjiEngine>
 
     companion object {
         const val EXTRA_BEFORE = "before"
@@ -230,15 +244,36 @@ class CorrectionActivity : AppCompatActivity() {
                 registerButton.isEnabled = true
                 closeButton.isEnabled = true
                 when (outcome) {
-                    is ConvertClient.LearnOutcome.Ok -> {
-                        toast("辞書に登録しました（追加${outcome.response.added}件）")
-                        finish()
-                    }
+                    is ConvertClient.LearnOutcome.Ok -> addToSumireAndFinish(pair, outcome.response.added)
                     is ConvertClient.LearnOutcome.Fail ->
                         toast("登録できませんでした：${outcome.reason.take(60)}")
                 }
             }
         }.start()
+    }
+
+    /**
+     * サーバーへの登録は成功済み。同じ組を Sumire のユーザー辞書にも入れる
+     * （読みを決められない組は入れない。サーバー登録は成功のまま）。
+     */
+    private fun addToSumireAndFinish(pair: LearnPair, serverAdded: Int) {
+        lifecycleScope.launch {
+            val sync = createDictionarySync(applicationContext, userDictionaryRepository) {
+                kanaKanjiEngineProvider.get()
+            }
+            val sumire = try {
+                val result = sync.addLearned(listOf(pair))
+                when {
+                    result.added > 0 -> "Sumire の辞書にも入れました"
+                    result.skipped > 0 -> "読みを決められないので Sumire の辞書には入れていません"
+                    else -> "Sumire の辞書には、すでにあります"
+                }
+            } catch (e: Exception) {
+                "Sumire の辞書には入れられませんでした"
+            }
+            toast("辞書に登録しました（追加${serverAdded}件）。$sumire")
+            finish()
+        }
     }
 
     private fun label(text: String, sizeSp: Float, topGap: Int, secondary: Boolean = false): TextView =

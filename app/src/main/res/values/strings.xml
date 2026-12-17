@@ -745,6 +745,7 @@
     <string name="reset_learning_dictionary_dialog_title">Initialize dictionary</string>
     <string name="reset_learning_dictionary_dialog_message">Delete all learned dictionaries.\nThis action cannot be undone. Are you sure?</string>
     <string name="delete_all">Delete All</string>
+    <string name="vc_dictionary_import_title">Import Voice Cleaner dictionary</string>
     <string name="cancel_string">Cancel</string>
     <string name="learn_dictionary_edit_dialog_title">Edit Registered Word</string>
     <string name="save_string">Save</string>

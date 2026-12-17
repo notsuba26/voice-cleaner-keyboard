@@ -701,6 +701,7 @@
     <string name="reset_learning_dictionary_dialog_title">辞書の初期化</string>
     <string name="reset_learning_dictionary_dialog_message">学習辞書をすべて削除します。\nこの操作は元に戻せません。よろしいですか？</string>
     <string name="delete_all">すべて削除</string>
+    <string name="vc_dictionary_import_title">Voice Cleaner の辞書を取り込む</string>
     <string name="cancel_string">キャンセル</string>
     <string name="learn_dictionary_edit_dialog_title">学習単語の編集</string>
     <string name="save_string">保存</string>

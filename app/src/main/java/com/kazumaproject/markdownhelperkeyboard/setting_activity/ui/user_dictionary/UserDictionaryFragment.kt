@@ -34,7 +34,12 @@ import com.kazumaproject.markdownhelperkeyboard.R
 import com.kazumaproject.markdownhelperkeyboard.databinding.FragmentUserDictionaryBinding
 import com.kazumaproject.markdownhelperkeyboard.user_dictionary.adapter.UserWordAdapter
 import com.kazumaproject.markdownhelperkeyboard.user_dictionary.database.UserWord
+import com.kazumaproject.markdownhelperkeyboard.converter.engine.KanaKanjiEngine
+import com.kazumaproject.markdownhelperkeyboard.repository.UserDictionaryRepository
+import com.kazumaproject.markdownhelperkeyboard.voicecleaner.DictionaryImportRunner
+import com.kazumaproject.markdownhelperkeyboard.voicecleaner.createDictionarySync
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import java.io.FileOutputStream
 import kotlinx.coroutines.launch
 
@@ -42,6 +47,13 @@ import kotlinx.coroutines.launch
 class UserDictionaryFragment : Fragment() {
 
     private val viewModel: UserDictionaryViewModel by viewModels()
+
+    // Voice Cleaner の辞書の取り込み用
+    @Inject
+    lateinit var userDictionaryRepository: UserDictionaryRepository
+
+    @Inject
+    lateinit var kanaKanjiEngineProvider: dagger.Lazy<KanaKanjiEngine>
 
     private var _binding: FragmentUserDictionaryBinding? = null
     private val binding get() = _binding!!
@@ -114,6 +126,11 @@ class UserDictionaryFragment : Fragment() {
                         true
                     }
 
+                    R.id.action_voice_cleaner_import -> {
+                        importFromVoiceCleaner()
+                        true
+                    }
+
                     R.id.action_delete_all -> {
                         showDeleteAllConfirmationDialog()
                         true
@@ -123,6 +140,24 @@ class UserDictionaryFragment : Fragment() {
                 }
             }
         }, viewLifecycleOwner, Lifecycle.State.RESUMED)
+    }
+
+    /** Voice Cleaner の辞書（GET /api/dictionary）を Sumire のユーザー辞書へ取り込む。 */
+    private fun importFromVoiceCleaner() {
+        val appContext = requireContext().applicationContext
+        Toast.makeText(context, "Voice Cleaner の辞書を取り込んでいます…", Toast.LENGTH_SHORT).show()
+        viewLifecycleOwner.lifecycleScope.launch {
+            val sync = createDictionarySync(appContext, userDictionaryRepository) {
+                kanaKanjiEngineProvider.get()
+            }
+            val message = DictionaryImportRunner.run(sync)
+            if (!isAdded) return@launch
+            AlertDialog.Builder(requireContext())
+                .setTitle("Voice Cleaner の辞書")
+                .setMessage(message)
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+        }
     }
 
     private fun launchExportFilePicker() {
