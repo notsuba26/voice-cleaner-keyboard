@@ -1,0 +1,18 @@
+event: start
+data: {"t":0,"mode":"input","sourceLength":32,"segments":[{"start":0,"end":12},{"start":12,"end":22},{"start":22,"end":32}],"aiStage":"external-cmd"}
+
+event: chunk
+data: {"t":2,"seq":0,"kind":"provisional","stage":"machine","src":{"start":0,"end":12},"text":"今日は晴れですね。"}
+
+event: chunk
+data: {"t":2,"seq":1,"kind":"provisional","stage":"machine","src":{"start":12,"end":22},"text":"明日は雨みたいです。"}
+
+event: chunk
+data: {"t":2,"seq":2,"kind":"provisional","stage":"machine","src":{"start":22,"end":32},"text":"傘を持っていきます。"}
+
+event: final
+data: {"t":94,"kind":"final","text":"◆今日は晴れですね。明日は雨みたいです。傘を持っていきます。","aiStage":"external-cmd","cleaned":"今日は晴れですね。明日は雨みたいです。傘を持っていきます。","changes":[{"type":"filler","from":"えーと","to":""}],"candidates":[],"unknowns":[],"aiPolished":"◆今日は晴れですね。明日は雨みたいです。傘を持っていきます。"}
+
+event: done
+data: {"t":94,"mode":"input","ms":94}
+

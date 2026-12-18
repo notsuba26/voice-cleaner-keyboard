@@ -1,0 +1,18 @@
+event: start
+data: {"t":0,"mode":"ai","sourceLength":22,"segments":null,"aiStage":"external-cmd"}
+
+event: chunk
+data: {"t":0,"seq":0,"kind":"provisional","stage":"machine","src":{"start":0,"end":22},"text":"今日は晴れですね。明日は雨みたいです。"}
+
+event: chunk
+data: {"t":80,"seq":1,"kind":"provisional","stage":"ai","out":{"start":0,"end":10},"text":"◆今日は晴れですね。"}
+
+event: chunk
+data: {"t":84,"seq":2,"kind":"provisional","stage":"ai","out":{"start":10,"end":20},"text":"明日は雨みたいです。"}
+
+event: final
+data: {"t":84,"kind":"final","text":"◆今日は晴れですね。明日は雨みたいです。","aiPolished":"◆今日は晴れですね。明日は雨みたいです。","aiStage":"external-cmd","cleaned":"今日は晴れですね。明日は雨みたいです。","changes":[{"type":"filler","from":"えーと","to":""}],"candidates":[],"unknowns":[]}
+
+event: done
+data: {"t":84,"mode":"ai","ms":84}
+

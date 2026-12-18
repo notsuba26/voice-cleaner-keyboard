@@ -3194,6 +3194,32 @@
           "sha256": "1e77ef26cee5216d6531e49cbf2f6111a0270dc7b322fc65477063c5aff88766"
         }
       ]
+    },
+    {
+      "group": "io.github.java-diff-utils",
+      "name": "java-diff-utils",
+      "version": "4.18",
+      "configurations": [
+        "liteStandardDebugRuntimeClasspath",
+        "fullStandardDebugRuntimeClasspath"
+      ],
+      "pomUrl": "https://repo.maven.apache.org/maven2/io/github/java-diff-utils/java-diff-utils/4.18/java-diff-utils-4.18.pom",
+      "licenses": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "evidence": [
+        {
+          "url": "https://repo.maven.apache.org/maven2/io/github/java-diff-utils/java-diff-utils/4.18/java-diff-utils-4.18.pom",
+          "sha256": "9c7d23ae10e79732012824b5c3dd0ee4acb081491372d9fa5b0b913360b54bf7"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/io/github/java-diff-utils/java-diff-utils-parent/4.18/java-diff-utils-parent-4.18.pom",
+          "sha256": "709fc91b178eb8e798bc8e59b08bcd259ecfa9f421413fe3f18133129632ff95"
+        }
+      ]
     }
   ]
 }

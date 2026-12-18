@@ -96,6 +96,14 @@ class VoiceCleanerController(
         }
     }
 
+    /**
+     * 整形ステージ（[com.kazumaproject.markdownhelperkeyboard.voicecleaner.stage.StageController]）が
+     * 入力欄へ書き込んだ1回分を、ツールバーの「整える前に戻す」「直して辞書へ」からも扱えるように受け取る。
+     */
+    fun adoptPolish(record: PolishRecord) {
+        lastPolish = record
+    }
+
     fun undoPolish() {
         if (rejectSensitiveField()) return
         val decision = decideUndo(

@@ -480,6 +480,11 @@ import com.kazumaproject.markdownhelperkeyboard.voicecleaner.Guard as VoiceClean
 import com.kazumaproject.markdownhelperkeyboard.voicecleaner.PrefsOnceFlag
 import com.kazumaproject.markdownhelperkeyboard.voicecleaner.SensitiveField
 import com.kazumaproject.markdownhelperkeyboard.voicecleaner.VoiceCleanerController
+import com.kazumaproject.markdownhelperkeyboard.voicecleaner.stage.StageController
+import com.kazumaproject.markdownhelperkeyboard.voicecleaner.stage.StagePrefs
+import com.kazumaproject.markdownhelperkeyboard.voicecleaner.stage.StageScreen
+import com.kazumaproject.markdownhelperkeyboard.voicecleaner.stage.StageUi
+import com.kazumaproject.markdownhelperkeyboard.voicecleaner.stage.StageView
 import com.kazumaproject.markdownhelperkeyboard.voicecleaner.VoiceCleanerHost
 import com.kazumaproject.markdownhelperkeyboard.voicecleaner.VoiceCleanerShortcutMigration
 import com.kazumaproject.markdownhelperkeyboard.sumire_special_key.SumireSpecialKeyActionDisplayMetadata
@@ -5571,7 +5576,10 @@ class IMEService : InputMethodService(), LifecycleOwner, InputConnection,
         clearEnglishCorrection()
         backspaceHistoryCoordinator.cancel()
         deletedBuffer.clear()
-        if (!restarting) voiceCleaner.cancelActive()
+        if (!restarting) {
+            voiceCleaner.cancelActive()
+            stageController.cancelActive()
+        }
         if (!restarting) resetSoftwareModifiers()
         cancelMorseInputs(clearPattern = true)
         fever.stop()
@@ -8530,6 +8538,7 @@ class IMEService : InputMethodService(), LifecycleOwner, InputConnection,
 
     override fun onFinishInput() {
         voiceCleaner.cancelActive()
+        stageController.cancelActive()
         cancelVoiceInput()
         clearSelectionActionSession(clearSuggestions = true)
         cancelActiveCandidateTranslation()
@@ -31043,7 +31052,13 @@ class IMEService : InputMethodService(), LifecycleOwner, InputConnection,
                 finishActiveComposingAndClearPreedit(clearComposingAfterFinish = true)
             }
 
-            ShortcutType.VC_POLISH -> voiceCleaner.polish()
+            ShortcutType.VC_POLISH ->
+                // 整形ステージはキーボード領域に重ねて出す。浮動キーボードのときは従来どおり直接整える
+                if (isKeyboardFloatingMode == true || keyboardContainer == null) {
+                    voiceCleaner.polish()
+                } else {
+                    stageController.start()
+                }
 
             ShortcutType.VC_UNDO_POLISH -> voiceCleaner.undoPolish()
 
@@ -31145,6 +31160,49 @@ class IMEService : InputMethodService(), LifecycleOwner, InputConnection,
     }
 
     private val voiceCleaner by lazy { VoiceCleanerController(voiceCleanerHost, scope, Dispatchers.IO) }
+
+    // 整形ステージ（このフォーク独自）。判断は voicecleaner/stage/ に集め、ここは View の出し入れだけ。
+    private val stagePrefs by lazy { StagePrefs(this) }
+    private var stageView: StageView? = null
+
+    private fun ensureStageView(): StageView? {
+        val container = keyboardContainer ?: return null
+        val view = stageView ?: StageView(
+            com.kazumaproject.markdownhelperkeyboard.keyboard_presentation.KeyboardPresentationContext.create(this)
+        ).also { created ->
+            created.listener = object : StageView.Listener {
+                override fun onStageTapped() = stageController.onStageTapped()
+                override fun onEditTapped(index: Int) = stageController.onEditTapped(index)
+                override fun onCommit() = stageController.commit()
+                override fun onCancel() = stageController.cancel()
+                override fun onUndo() = stageController.undoAfterCommit()
+                override fun onCorrect() = stageController.correctAfterCommit()
+                override fun onBackToKeyboard() = stageController.backToKeyboard()
+                override fun onAnimationToggled(on: Boolean) = stageController.setAnimation(on)
+            }
+            stageView = created
+        }
+        if (view.parent !== container) {
+            (view.parent as? ViewGroup)?.removeView(view)
+            container.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
+        view.bringToFront()
+        return view
+    }
+
+    private val stageUi = object : StageUi {
+        override fun show(screen: StageScreen) {
+            ensureStageView()?.show(screen)
+        }
+
+        override fun hide() {
+            stageView?.hide()
+        }
+    }
+
+    private val stageController by lazy {
+        StageController(voiceCleanerHost, stageUi, stagePrefs, stagePrefs, voiceCleaner, scope, Dispatchers.IO)
+    }
 
     private var mushroomTarget: MushroomTarget? = null
     private var mushroomResult: String? = null

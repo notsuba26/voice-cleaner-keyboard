@@ -1,5 +1,8 @@
 package com.kazumaproject.markdownhelperkeyboard.voicecleaner
 
+import com.kazumaproject.markdownhelperkeyboard.voicecleaner.stage.SseLineReader
+import com.kazumaproject.markdownhelperkeyboard.voicecleaner.stage.StreamEvent
+import com.kazumaproject.markdownhelperkeyboard.voicecleaner.stage.StreamEventJson
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -14,6 +17,18 @@ object ConvertClient {
         data class Ok(val text: String) : Result()
         data class Fail(val reason: String) : Result()
         object Cancelled : Result()
+    }
+
+    /** 小出し（[convertStream]）の終わり方。 */
+    sealed class StreamOutcome {
+        /** 確定（final）まで受け取った。 */
+        object Finished : StreamOutcome()
+
+        /** サーバーに小出しの口が無い（古いサーバー）。呼び出し側は一括の [convert] に切り替える。 */
+        data class Unsupported(val reason: String) : StreamOutcome()
+
+        data class Fail(val reason: String) : StreamOutcome()
+        object Cancelled : StreamOutcome()
     }
 
     sealed class LearnOutcome {
@@ -101,6 +116,75 @@ object ConvertClient {
                 Result.Cancelled
             } else {
                 Result.Fail(e.javaClass.simpleName + ": " + (e.message ?: ""))
+            }
+        } finally {
+            try {
+                connection?.disconnect()
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    /**
+     * POST /api/convert/stream で整える（整形ステージ用）。区切りごとの仮の結果と確定を、
+     * 届いた順に [onEvent] へ渡す（通信のスレッドから呼ぶ）。送るのは [convert] と同じく文と方式だけ。
+     * 宛先は [VoiceCleanerEndpoint] の同じサーバー。失敗・中止時は返り値で知らせ、呼び出し側は原文を維持する。
+     */
+    fun convertStream(
+        text: String,
+        mode: String = "input",
+        cancelToken: CancelToken? = null,
+        onEvent: (StreamEvent) -> Unit,
+    ): StreamOutcome {
+        if (cancelToken?.isCancelled == true) return StreamOutcome.Cancelled
+        var connection: HttpURLConnection? = null
+        return try {
+            connection = (URL(VoiceCleanerEndpoint.CONVERT_STREAM_URL).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 5_000
+                // 区切りの合間はサーバーが黙るので、一括より長めに待つ（AI段の最長に合わせる）
+                readTimeout = 45_000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                setRequestProperty("Accept", "text/event-stream")
+            }
+            cancelToken?.attach(connection)
+            if (cancelToken?.isCancelled == true) return StreamOutcome.Cancelled
+            val payload = JSONObject().put("text", text).put("mode", if (mode == "ai") "ai" else "input").toString()
+            connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+            if (cancelToken?.isCancelled == true) return StreamOutcome.Cancelled
+            val code = connection.responseCode
+            if (cancelToken?.isCancelled == true) return StreamOutcome.Cancelled
+            if (code == 404 || code == 405) return StreamOutcome.Unsupported("HTTP $code")
+            if (code !in 200..299) return StreamOutcome.Fail("HTTP $code")
+            val type = connection.contentType.orEmpty()
+            if (!type.startsWith("text/event-stream")) return StreamOutcome.Unsupported("content-type")
+            val reader = SseLineReader()
+            var finished = false
+            connection.inputStream.bufferedReader(Charsets.UTF_8).use { input ->
+                while (true) {
+                    if (cancelToken?.isCancelled == true) return StreamOutcome.Cancelled
+                    val line = input.readLine() ?: break
+                    val (name, data) = reader.line(line) ?: continue
+                    val event = StreamEventJson.parse(name, data) ?: continue
+                    if (event is StreamEvent.Final) finished = true
+                    onEvent(event)
+                    if (event is StreamEvent.Error) return StreamOutcome.Fail(event.message)
+                    if (event is StreamEvent.Done) break
+                }
+            }
+            if (cancelToken?.isCancelled == true) {
+                StreamOutcome.Cancelled
+            } else if (finished) {
+                StreamOutcome.Finished
+            } else {
+                StreamOutcome.Fail("stream ended")
+            }
+        } catch (e: Exception) {
+            if (cancelToken?.isCancelled == true) {
+                StreamOutcome.Cancelled
+            } else {
+                StreamOutcome.Fail(e.javaClass.simpleName + ": " + (e.message ?: ""))
             }
         } finally {
             try {
