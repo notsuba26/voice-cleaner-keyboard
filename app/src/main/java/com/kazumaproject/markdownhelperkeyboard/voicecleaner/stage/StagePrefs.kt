@@ -21,7 +21,7 @@ class StagePrefs(context: Context) : StageSettings, StageCounterStore {
         get() = prefs.getLong(KEY_AUTO_RETURN_MS, DEFAULT_AUTO_RETURN_MS)
 
     override val streamMode: String
-        get() = if (prefs.getString(KEY_STREAM_MODE, "input") == "ai") "ai" else "input"
+        get() = if (prefs.getString(KEY_STREAM_MODE, "ai") == "input") "input" else "ai"
 
     override fun increment(counter: StageCounter) {
         val key = keyOf(counter)
